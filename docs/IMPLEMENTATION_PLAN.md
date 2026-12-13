@@ -23,7 +23,8 @@ fuzzball/
   fuzzball/                 # python package
     config.py               # dataclass configs, one per component
     data/
-      fuzzshapes.py         # procedural renderer + captions + ground truth
+      grammar.py            # caption grammar: structured prompt <-> text (render + parse)
+      fuzzshapes.py         # procedural renderer + sampling + ground truth + Dataset
       vocab.py
     models/
       text.py               # tiny text transformer
@@ -38,7 +39,9 @@ fuzzball/
       train_planner.py
     eval/
       trackers.py           # color/centroid/shape trackers
-      metrics.py            # adherence, continuity, rollout, diversity
+      adherence.py          # per-attribute prompt adherence from tracks
+      gate_m0.py            # M0 gate CLI
+      metrics.py            # continuity, rollout, diversity (M2+)
       resources.py          # VRAM/time
     sample.py               # inference loop
     utils.py                # seeding, ckpt, logging
@@ -46,6 +49,9 @@ fuzzball/
     fuzzball_colab.ipynb    # thin driver: install, mount Drive, run stages
   tests/
     test_*.py               # CPU, tiny shapes
+  scripts/
+    preview_fuzzshapes.py   # contact sheet of sample clips
+  pyproject.toml            # `pip install -e .`
   requirements.txt
 ```
 
@@ -61,7 +67,7 @@ fuzzball/
 
 ## Milestones
 
-### M0. Scaffolding and data
+### M0. Scaffolding and data  ✅ done (see `RESULTS.md`)
 - Package skeleton, config dataclasses, seeding, checkpoint and logging helpers.
 - FuzzShapes: renderer, captions, ground truth, train/val/compositional-test splits, underspecified prompts.
 - Trackers with tests against ground truth.

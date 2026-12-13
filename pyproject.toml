@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fuzzball"
+version = "0.0.1"
+description = "Experiment: does a stochastic JEPA-style latent planner help chunk-autoregressive text-to-video?"
+requires-python = ">=3.10"
+# torch is deliberately not listed: Colab ships it, and M0 (data + trackers) does not need it.
+dependencies = ["numpy", "scipy"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["fuzzball*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

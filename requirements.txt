@@ -1,0 +1,6 @@
+# M0 (data + trackers) needs only these. torch is preinstalled on Colab and is
+# imported lazily, so M0 code and tests run without it.
+numpy
+scipy
+pytest
+# from M1 onward: torch, einops
