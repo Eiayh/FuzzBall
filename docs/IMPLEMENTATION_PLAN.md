@@ -31,11 +31,12 @@ fuzzball/
       vae.py                # 3D conv temporal VAE
       jepa.py               # ViT encoder, EMA target, predictor, masking
       planner.py            # block-causal planner + det/flow heads
-      generator.py          # DiT + flow matching + prefix context (M2)
+      generator.py          # DiT + flow matching + sampler (M2); prefix context added in M3
+      latent_norm.py        # per-channel latent normalisation
     train/
       train_vae.py
       train_jepa.py
-      train_generator.py
+      train_gen.py          # one-chunk generator (M2)
       train_planner.py
     eval/
       trackers.py           # color/centroid/shape trackers
@@ -43,6 +44,7 @@ fuzzball/
       gate_m0.py            # M0 gate CLI
       recon_metrics.py      # PSNR, foreground PSNR, SSIM, chunk-seam ratio
       gate_m1.py            # M1 decoder gate CLI
+      gate_m2.py            # M2 one-chunk gate CLI
       metrics.py            # continuity, rollout, diversity (M2+)
       resources.py          # VRAM/time
     sample.py               # inference loop
@@ -80,7 +82,7 @@ fuzzball/
 - **Gate (Decoder):** PSNR/SSIM on held-out clips, and tracker accuracy on reconstructions close to originals (see SPEC §8). If it fails, adjust compression or capacity before anything else.
 - Profile VRAM and time.
 
-### M2. One-chunk text-to-video (arm A, chunk 0)
+### M2. One-chunk text-to-video (arm A, chunk 0)  (code written and tested; not trained; waiting on the M1 gate)
 - Text encoder, DiT, flow-matching loss and sampler on frozen VAE latents.
 - **Gate (One-chunk):** per-attribute adherence on val, and on the compositional split. Sample grids saved for visual inspection.
 - First look at diversity on underspecified prompts.

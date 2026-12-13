@@ -126,3 +126,26 @@ def adherence(
             ok = bool(vels) and speed_class(float(np.median(vels)), dcfg) == o.speed
             checks.append(Check(i, "speed", -1, ok))
     return AdherenceResult(checks)
+
+
+def adherence_summary(videos, prompts, dcfg: DataConfig = DataConfig(), tcfg: TrackerConfig = TrackerConfig()) -> dict:
+    """Per-attribute and overall adherence over many (video, prompt) pairs.
+
+    Returns {"overall": r, "shape": r, "color": r, "motion": r, "speed": r, "n_checks": n, "by_chunk": {k: r}}.
+    """
+    tally: dict[str, list[int]] = {}
+    by_chunk: dict[int, list[int]] = {}
+    for vid, pr in zip(videos, prompts):
+        for c in adherence(vid, pr, dcfg, tcfg).checks:
+            for key in (c.attr, "overall"):
+                t = tally.setdefault(key, [0, 0])
+                t[0] += c.ok
+                t[1] += 1
+            if c.chunk >= 0:
+                t = by_chunk.setdefault(c.chunk, [0, 0])
+                t[0] += c.ok
+                t[1] += 1
+    out = {k: v[0] / v[1] for k, v in tally.items()}
+    out["n_checks"] = tally.get("overall", [0, 0])[1]
+    out["by_chunk"] = {k: v[0] / v[1] for k, v in sorted(by_chunk.items())}
+    return out

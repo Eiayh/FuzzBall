@@ -74,3 +74,38 @@ class VAETrainConfig:
     eval_every: int = 500
     ckpt_every: int = 500
     num_workers: int = 2
+
+
+@dataclass(frozen=True)
+class GeneratorConfig:
+    """Text-conditioned DiT over one chunk's render latent (M2). Latent shape comes from the VAE."""
+
+    latent_shape: tuple[int, int, int, int] = (8, 4, 16, 16)  # (C, t, h, w) from VAEConfig
+    patch: tuple[int, int, int] = (1, 2, 2)  # -> 4*8*8 = 256 tokens
+    dim: int = 256
+    depth: int = 8
+    heads: int = 4
+    mlp_ratio: float = 4.0
+    text_layers: int = 2
+    text_max_len: int = 128
+    vocab_size: int = 0  # set from Vocab at construction time
+
+
+@dataclass(frozen=True)
+class GenTrainConfig:
+    steps: int = 20000
+    batch_size: int = 64
+    n_chunks: int = 1  # M2 trains on single-chunk clips
+    lr: float = 3e-4
+    min_lr_frac: float = 0.05
+    warmup: int = 500
+    weight_decay: float = 0.01
+    grad_clip: float = 1.0
+    ema_decay: float = 0.999
+    p_uncond: float = 0.1  # caption dropout, enables classifier-free guidance
+    t_logit_std: float = 1.0  # flow time ~ sigmoid(N(0, std)); 0 => uniform
+    seed: int = 0
+    log_every: int = 50
+    eval_every: int = 1000
+    ckpt_every: int = 1000
+    num_workers: int = 2

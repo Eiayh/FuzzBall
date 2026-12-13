@@ -94,3 +94,28 @@ python -m fuzzball.train.train_vae --out runs/vae                         # GPU:
 python -m fuzzball.eval.gate_m1 --ckpt runs/vae/vae_final.pt --split val  --n 200   # tune trackers here
 python -m fuzzball.eval.gate_m1 --ckpt runs/vae/vae_final.pt --split test --n 200   # report this
 ```
+
+---
+
+## M2: one-chunk text-to-video (CODE COMPLETE; NOT TRAINED; BLOCKED ON THE M1 GATE)
+
+**Status: no generator has been trained, so there are no quality numbers.** M2 trains on the frozen VAE's latents, and the VAE has not yet passed its decoder gate (see M1), so training now would be building on an unverified base. The code was written ahead of time so that the next GPU session can run M1 and then M2 back to back. If M1 forces a change to the latent shape, the generator picks it up automatically (its latent shape is read from the VAE checkpoint).
+
+**What was built** (all unit-tested on CPU; 57 tests pass in total)
+
+- `models/generator.py`: text-conditioned DiT (adaLN-Zero, cross-attention to caption tokens), 13.5M params at the defaults (dim 256, depth 8, 256 tokens of 1×2×2 latent patches). Flow matching (rectified flow), logit-normal time sampling, Euler sampler, classifier-free guidance with the empty caption as the unconditional input.
+- `models/text.py`: from-scratch 2-layer text transformer over the ~30-word vocabulary.
+- `train/train_gen.py`: resumable; fp16 on GPU; EMA weights (used for all sampling); caption dropout 10%; logs the flow-matching loss separately and, every 1,000 steps, prompt adherence of EMA samples at guidance 1 and 2.
+- `eval/gate_m2.py`: per-attribute adherence on held-out prompts vs the VAE-reconstruction ceiling, for several guidance scales; first look at diversity on prompts with an unstated colour; sample grid and JSON output.
+- `sample.py`: seeded `generate_chunks` (captions → decoded frames).
+
+**What the tests establish (and don't).** The model uses its caption: a tiny version overfits two caption→latent pairs and each sample lands nearer its own target. Padding does not change outputs. The flow-matching loss is zero for an oracle velocity field, and the sampler lands on the data. Guidance extrapolates as intended. The train → resume → gate scripts run end to end on CPU with tiny models, and an untrained model correctly *fails* the gate. None of this says the full-size model will reach 90% adherence: that is what the GPU run is for.
+
+**Gate to apply** (SPEC §8, provisional): every attribute ≥ 0.90 on `val` at the best guidance scale; then report the same scale on `test` and `test_comp`.
+
+**Things to watch in the first run**
+
+1. **Ceiling.** If the VAE's own reconstruction scores, say, 0.93 on a tracker attribute, a 0.90 bar leaves the generator almost no room. Judge the generator against the ceiling, and treat a low ceiling as an M1 problem.
+2. **Compositional split.** A large gap between `test` and `test_comp` means the generator memorised colour/shape pairs instead of composing words.
+3. **Diversity.** On prompts with an unstated colour, uniform sampling over the 6 palette colours would show about 4.9 distinct colours in 8 samples. Near 1 means the generator collapsed to one colour, which would undermine the later H2 test before it starts.
+4. **Speed and memory.** Record sec/step, peak VRAM and sampling time per chunk on the T4 here.
