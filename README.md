@@ -52,7 +52,7 @@ The design leans on two sources. Neither shows text-conditioned video generation
 
 - [x] Spec and plan drafted
 - [x] **M0: data + trackers.** FuzzShapes generator, caption grammar, hand-written trackers; gate passed (see [`docs/RESULTS.md`](docs/RESULTS.md))
-- [ ] M1: video autoencoder (next)
+- [~] M1: video autoencoder: code, tests and Colab notebook done; **gate not yet passed**, needs a GPU run (see [`notebooks/fuzzball_colab.ipynb`](notebooks/fuzzball_colab.ipynb))
 
 ## Quick start (M0)
 

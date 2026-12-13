@@ -31,7 +31,7 @@ fuzzball/
       vae.py                # 3D conv temporal VAE
       jepa.py               # ViT encoder, EMA target, predictor, masking
       planner.py            # block-causal planner + det/flow heads
-      generator.py          # DiT + flow matching + prefix context
+      generator.py          # DiT + flow matching + prefix context (M2)
     train/
       train_vae.py
       train_jepa.py
@@ -41,6 +41,8 @@ fuzzball/
       trackers.py           # color/centroid/shape trackers
       adherence.py          # per-attribute prompt adherence from tracks
       gate_m0.py            # M0 gate CLI
+      recon_metrics.py      # PSNR, foreground PSNR, SSIM, chunk-seam ratio
+      gate_m1.py            # M1 decoder gate CLI
       metrics.py            # continuity, rollout, diversity (M2+)
       resources.py          # VRAM/time
     sample.py               # inference loop
@@ -73,7 +75,7 @@ fuzzball/
 - Trackers with tests against ground truth.
 - **Gate:** trackers recover ground-truth color/shape/direction on clean clips at ≥ 99%. Dataset is deterministic per seed. `pytest` passes on CPU.
 
-### M1. Video autoencoder
+### M1. Video autoencoder  (code written; gate result pending a Colab run, see `RESULTS.md`)
 - Implement and train the 3D-conv VAE. Save reconstructions grids.
 - **Gate (Decoder):** PSNR/SSIM on held-out clips, and tracker accuracy on reconstructions close to originals (see SPEC §8). If it fails, adjust compression or capacity before anything else.
 - Profile VRAM and time.

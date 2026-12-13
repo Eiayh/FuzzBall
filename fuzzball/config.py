@@ -41,3 +41,36 @@ class DataConfig:
     def center_hi(self) -> tuple[float, float]:
         m = self.radius + self.margin
         return (self.width - m, self.height - m)
+
+
+@dataclass(frozen=True)
+class VAEConfig:
+    """3D-conv temporal VAE: one chunk (16x64x64) -> latent (C, 4, 16, 16)."""
+
+    in_channels: int = 3
+    stem_channels: int = 24  # full-resolution stem/head width (kept thin: it runs at 16x64x64)
+    channels: tuple[int, int] = (64, 96)  # widths after each stride-2 stage
+    latent_channels: int = 8
+    groups: int = 8  # GroupNorm groups
+    # compression is fixed by the two stride-2 stages: x4 temporal, x4 spatial
+
+
+@dataclass(frozen=True)
+class VAETrainConfig:
+    steps: int = 6000
+    batch_size: int = 16  # clips of n_chunks chunks; each chunk is an independent sample
+    n_chunks: int = 2
+    lr: float = 5e-4
+    min_lr_frac: float = 0.05
+    warmup: int = 200
+    weight_decay: float = 0.0
+    grad_clip: float = 1.0
+    # loss = fg_weighted_L1 + mse_weight * MSE + kl_weight * KL
+    mse_weight: float = 1.0
+    kl_weight: float = 1e-5
+    fg_weight: float = 4.0  # extra L1 weight on foreground pixels (objects are ~3% of pixels)
+    seed: int = 0
+    log_every: int = 50
+    eval_every: int = 500
+    ckpt_every: int = 500
+    num_workers: int = 2

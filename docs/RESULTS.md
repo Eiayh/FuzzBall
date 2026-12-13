@@ -12,7 +12,7 @@ Append one section per milestone gate. Record what was run, the numbers, and any
 
 ```bash
 pip install -e .            # numpy, scipy
-pytest -q                   # 34 passed, 1 skipped (checkpoint test needs torch; runs on Colab)
+pytest -q                   # 35 passed with torch installed (34 + 1 skipped without it)
 python -m fuzzball.eval.gate_m0 --n 300
 python scripts/preview_fuzzshapes.py --split train --n-chunks 3 --rows 6
 ```
@@ -49,5 +49,48 @@ Roughly a quarter of objects leave their initial colour unstated, and half of th
 1. **Long-clip bias (mild).** Objects must stay on the 64×64 canvas for the whole clip, so rejection sampling slightly favours slow speeds and fewer two-object clips as clips get longer (6-chunk clips: slow 49% vs 42% of movers; two objects 32% vs 39%). Clips do not collapse to standing still (see `test_long_clips_sample_and_all_objects_move_sometimes`). Remember this when reading rollout curves beyond training length: part of any difference is distribution shift in the data itself, not just the model.
 2. **Quantisation.** The renderer is binary (no anti-aliasing), so tracked centroids differ from true centres by under 1 px. This is harmless for the metrics (velocity error under 0.07 px/frame against a 0.375 px/frame gap between speed classes) and is asserted as such in the tests.
 3. **Trackers are tuned for clean frames.** The thresholds in `TrackerConfig` (foreground level, shape fill cut-offs, "still" speed) are the knobs to retune for blurry VAE reconstructions in M1. Re-run `gate_m0` after any change.
-4. **Torch-dependent code is untested here.** The sandbox could not install torch, so `test_checkpoint_roundtrip` was skipped. It should run on Colab, where torch is preinstalled.
+4. **Torch-dependent code.** The checkpoint round-trip test was skipped at first (no torch in the sandbox). Torch was installed from PyPI during M1 and the test passes.
 5. **Same-shape objects must state both colours** (otherwise the caption cannot tell them apart), so the "colour stated" rate is a little higher than the nominal 70%.
+
+---
+
+## M1: video autoencoder (CODE COMPLETE; GATE NOT YET PASSED)
+
+**Status: the decoder gate has not been passed.** The only training run so far was a 700-step smoke run on a 2-core CPU, which is far too short to judge the architecture. A real run needs a GPU (Colab T4): use `notebooks/fuzzball_colab.ipynb`.
+
+**What was built**
+
+- `fuzzball/models/vae.py`: 3D-conv VAE, 2.92M params. A 16×64×64 chunk becomes a 4×16×16×8 latent (×4 time, ×4 space). Chunks are encoded independently (tested). Replicate padding at the temporal edges.
+- `fuzzball/train/train_vae.py`: resumable, fp16 autocast on GPU, each loss term logged separately. Loss = foreground-weighted L1 + MSE + small KL. Also stores per-channel latent mean/std for M2.
+- `fuzzball/eval/gate_m1.py` and `recon_metrics.py`: PSNR, foreground PSNR, SSIM, chunk-seam ratio, and the tracker-retention check on reconstructions.
+- 11 new tests (shapes, chunk independence, overfit-a-batch, loss weighting, metric known values, seam detection).
+
+**Deviation from the spec:** the L1 term up-weights foreground pixels (`fg_weight = 4`, i.e. 5× weight on object pixels), because objects are about 3% of the image and a plain L1 would happily reconstruct a mostly-black frame. It is a config field, so it can be ablated.
+
+**CPU smoke run** (700 steps, 8 chunks/step, 2.3 s/step; `python -m fuzzball.train.train_vae --steps 700 --batch-size 4 --num-workers 1`), gate on 48 test clips × 3 chunks:
+
+| Metric | Result | Bar |
+|---|---|---|
+| PSNR | 22.48 dB (worst clip 18.06) | ≥ 30 |
+| foreground PSNR | 11.88 dB | n/a |
+| SSIM | 0.878 | n/a |
+| chunk-seam ratio | 2.67 | ≈ 1 |
+| tracker score, originals → reconstructions | 1.00 → 0.66 (retention 0.66) | ≥ 0.95 |
+| by attribute (reconstructions) | shape 0.35, colour 0.66, motion 0.76, speed 0.69 | n/a |
+
+Val PSNR was still rising when the schedule ended (18.6 dB at step 100, 19.9 at 300, 22.3 at 700). Looking at the reconstructions: colours and positions are right, but shapes are blobs and some objects are missing entirely. That is what an undertrained model looks like, so **this says the pipeline works and nothing about whether the architecture can reach 30 dB.**
+
+**Open questions for the Colab run**
+
+1. Does PSNR reach 30 dB and tracker retention 95% within the default 6,000 steps? If it plateaus early with blobby shapes, the first lever is less compression (×2 spatial, or more latent channels) before touching losses.
+2. **Chunk seams.** The seam ratio is 2.67 here, i.e. frame-to-frame change at chunk boundaries is reconstructed worse than inside chunks. Independent per-chunk decoding may leave visible jumps. Watch whether it falls toward 1 with training; if not, the generator will need to cope with it (or the decoder needs boundary context).
+3. Tracker thresholds may need retuning for blur (`--fg-thresh`, `--tri-max-fill`, `--circle-max-fill`): tune on `val`, report on `test`.
+4. Record real `sec_per_step`, peak VRAM and decode speed on the T4 here and in the plan.
+
+**Reproduce**
+
+```bash
+python -m fuzzball.train.train_vae --out runs/vae                         # GPU: defaults
+python -m fuzzball.eval.gate_m1 --ckpt runs/vae/vae_final.pt --split val  --n 200   # tune trackers here
+python -m fuzzball.eval.gate_m1 --ckpt runs/vae/vae_final.pt --split test --n 200   # report this
+```
