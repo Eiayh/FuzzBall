@@ -51,7 +51,17 @@ The design leans on two sources. Neither shows text-conditioned video generation
 ## Status
 
 - [x] Spec and plan drafted
-- [ ] M0 onward: see the implementation plan
+- [x] **M0: data + trackers.** FuzzShapes generator, caption grammar, hand-written trackers; gate passed (see [`docs/RESULTS.md`](docs/RESULTS.md))
+- [ ] M1: video autoencoder (next)
+
+## Quick start (M0)
+
+```bash
+pip install -e .
+pytest -q
+python -m fuzzball.eval.gate_m0 --n 300
+python scripts/preview_fuzzshapes.py --split train --n-chunks 3 --rows 6   # writes _preview/sheet.png
+```
 
 ## License
 
